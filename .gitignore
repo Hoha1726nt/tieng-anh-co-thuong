@@ -1,0 +1,12 @@
+# Bỏ qua thư mục bản sao lồng bên trong
+Luyen_De_Vao_10_Quang_Ninh/
+
+# Bỏ qua file build & database tạm của Java backend
+java-backend/target/
+java-backend/data/
+*.class
+*.log
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
