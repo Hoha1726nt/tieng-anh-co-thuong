@@ -71,6 +71,17 @@
 
   // ==================== DOM & VIEWPORT HELPERS ====================
   const $ = (id) => document.getElementById(id);
+  let isRestoringHistory = false;
+
+  function pushViewHistory(view, extra, hash) {
+    if (isRestoringHistory) return;
+    try {
+      const cur = history.state || {};
+      const key = (extra && extra.key) || view;
+      if (cur.view === view && cur.key === key) return;
+      history.pushState(Object.assign({ view, key }, extra || {}), "", hash || ("#" + view));
+    } catch (_) {}
+  }
 
   function setActiveWorkspace(view) {
     $("view-home").classList.toggle("hidden", view !== "home");
@@ -559,10 +570,15 @@
   }
 
   function openKnowledge(kbOrId) {
+    if (window.QNCloudAPI && !window.QNCloudAPI.getSession()) {
+      window.QNTeacherPortal?.openAuthModal("login");
+      return;
+    }
     const kb = typeof kbOrId === "string" ? findKnowledgeById(kbOrId) : (kbOrId || KNOWLEDGE[0]);
     if (!kb) return;
     stopTimer();
     state.activeKb = kb;
+    pushViewHistory("knowledge", { key: kb.id, kbId: kb.id }, "#kb-" + kb.id);
     setActiveWorkspace("knowledge");
     setActiveNav("knowledge");
 
@@ -660,6 +676,10 @@
   }
 
   function openUnit(unit, restorePrevious) {
+    if (window.QNCloudAPI && !window.QNCloudAPI.getSession()) {
+      window.QNTeacherPortal?.openAuthModal("login");
+      return;
+    }
     if (!unit) return;
     stopTimer();
     state.activeUnit = unit;
@@ -677,6 +697,7 @@
     }
 
     setActiveWorkspace("exam");
+    pushViewHistory("exam", { key: unit.id, unitId: unit.id }, "#exam-" + unit.id);
     $("ex-kind-badge").textContent = unit.badge;
     $("ex-title").textContent = unit.title;
 
@@ -1733,6 +1754,10 @@
 
     // Knowledge Workspace events
     $("btn-kb-back").addEventListener("click", () => {
+      if (history.state && history.state.view === "knowledge") {
+        history.back();
+        return;
+      }
       setActiveWorkspace("home");
       setActiveNav(state.filter === "topics" ? "topics" : "courses");
       renderHome();
@@ -1815,6 +1840,10 @@
 
     // Exam workspace events
     $("btn-back-home").addEventListener("click", () => {
+      if (history.state && history.state.view === "exam") {
+        history.back();
+        return;
+      }
       stopTimer();
       setActiveWorkspace("home");
       setActiveNav(state.filter === "topics" ? "topics" : "courses");
@@ -2032,16 +2061,49 @@
   window.QNAppRefreshFromCloud = refreshFromCloud;
   window.QNShowTeacherView = () => {
     stopTimer();
+    pushViewHistory("teacher", { key: "teacher" }, "#teacher");
     setActiveWorkspace("teacher");
     setActiveNav("teacher");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   window.QNGoHome = () => {
+    if (history.state && history.state.view && history.state.view !== "home") {
+      history.back();
+      return;
+    }
     stopTimer();
     setActiveWorkspace("home");
     setActiveNav("courses");
     renderHome();
   };
+
+  window.addEventListener("popstate", (e) => {
+    const st = (e && e.state) || { view: "home" };
+    isRestoringHistory = true;
+    try {
+      stopTimer();
+      if (st.view === "exam" && st.unitId) {
+        const u = findUnitById(st.unitId);
+        if (u) {
+          openUnit(u);
+          return;
+        }
+      }
+      if (st.view === "knowledge" && st.kbId) {
+        openKnowledge(st.kbId);
+        return;
+      }
+      if (st.view === "teacher" && window.QNTeacherPortal) {
+        window.QNTeacherPortal.openTeacherPortal();
+        return;
+      }
+      setActiveWorkspace("home");
+      setActiveNav(state.filter === "topics" ? "topics" : (state.filter === "homework" ? "homework" : "courses"));
+      renderHome();
+    } finally {
+      isRestoringHistory = false;
+    }
+  });
   window.QNLookupQuestionById = (qid) => ALL_ITEMS_INDEX.find((it) => it.q.id === qid) || null;
 
   // ==================== BOOTSTRAP ====================
@@ -2056,6 +2118,11 @@
     rebuildIndex();
 
     setActiveWorkspace("home");
+    try {
+      if (!history.state || !history.state.view) {
+        history.replaceState({ view: "home", key: "home" }, "", "#home");
+      }
+    } catch (_) {}
     renderThemePicker();
     bindEvents();
     if (window.QNTeacherPortal) window.QNTeacherPortal.init();

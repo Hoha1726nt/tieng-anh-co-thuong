@@ -2999,6 +2999,19 @@ body.in-knowledge #btn-add-pup {
 .auth-modal-box {
   max-width: 420px;
 }
+body.is-locked .page-wrap,
+body.is-locked .topbar .search-wrap,
+body.is-locked .topbar .nav-links,
+body.is-locked #header-progress-pill,
+body.is-locked #pup-stage,
+body.is-locked #btn-close-auth {
+  display: none !important;
+}
+body.is-locked #auth-modal {
+  background: transparent;
+  backdrop-filter: none;
+  z-index: 40;
+}
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -51,6 +51,8 @@
     const user = sess && sess.user;
     const isTeacher = user && user.role === "teacher";
 
+    document.body.classList.toggle("is-locked", !user);
+
     const navTeacher = $("nav-teacher");
     if (navTeacher) navTeacher.classList.toggle("hidden", !isTeacher);
 
@@ -736,10 +738,10 @@
     });
     $("btn-auth-logout")?.addEventListener("click", async () => {
       await getApi().logout();
-      $("auth-modal").classList.add("hidden");
       updateAuthHeaderUI();
       if (window.QNAppRefreshFromCloud) await window.QNAppRefreshFromCloud();
       if (window.QNGoHome) window.QNGoHome();
+      openAuthModal("login");
       showToast("Đã đăng xuất.");
     });
 
@@ -924,15 +926,18 @@ A. go  B. goes  C. going  D. went
       }
     });
 
-    // Close auth / detail modals on backdrop or Escape
-    ["auth-modal", "student-detail-modal"].forEach((mid) => {
-      $(mid)?.addEventListener("click", (e) => {
-        if (e.target === $(mid)) $(mid).classList.add("hidden");
-      });
+    // Close auth / detail modals on backdrop or Escape (only allow closing auth-modal when logged in)
+    $("auth-modal")?.addEventListener("click", (e) => {
+      if (e.target === $("auth-modal") && getApi().getSession()) {
+        $("auth-modal").classList.add("hidden");
+      }
+    });
+    $("student-detail-modal")?.addEventListener("click", (e) => {
+      if (e.target === $("student-detail-modal")) $("student-detail-modal").classList.add("hidden");
     });
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        $("auth-modal")?.classList.add("hidden");
+        if (getApi().getSession()) $("auth-modal")?.classList.add("hidden");
         $("student-detail-modal")?.classList.add("hidden");
       }
     });
@@ -942,6 +947,9 @@ A. go  B. goes  C. going  D. went
     init() {
       updateAuthHeaderUI();
       bindTeacherEvents();
+      if (!getApi().getSession()) {
+        openAuthModal("login");
+      }
     },
     updateAuthHeaderUI,
     openAuthModal,
